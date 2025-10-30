@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#6366F1"/>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
+
+    <title>PennyPincher Pro Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.0/papaparse.min.js"></script>
+
+    <script>
+        // Tailwind dark mode setup
+        if (localStorage.getItem('darkMode') === 'true' || (!('darkMode' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="bg-gray-100 dark:bg-slate-900 min-h-screen flex flex-col transition-colors duration-300">
+    <custom-navbar></custom-navbar>
+
+    <div id="welcomeModal" class="fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white dark:bg-slate-800 rounded-lg shadow-xl p-6 w-full max-w-md text-center">
+            <h2 class="text-2xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">Welcome to PennyPincher Pro!</h2>
+            <p class="text-gray-600 dark:text-gray-300 mb-6">Let's get started by setting your estimated total monthly income. This helps calculate your savings.</p>
+            <label for="modalEarningsInput" class="block text-sm font-medium text-gray-700 dark:text-gray-400 mb-1 text-left">Total Monthly Earnings ($)</label>
+            <input type="number" id="modalEarningsInput" class="w-full px-3 py-2 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white focus:ring-1 focus:ring-indigo-500" placeholder="e.g., 3000.00" min="0" step="0.01">
+            <button id="saveInitialIncomeBtn" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition">Get Started</button>
+        </div>
+    </div>
+
+    <main class="container mx-auto px-4 py-8 flex-1">
+        <div class="max-w-7xl mx-auto space-y-8">
+
+             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                 <h1 class="text-3xl md:text-4xl font-bold text-indigo-700 dark:text-indigo-400 flex items-center shrink-0">
+                    <i data-feather="dollar-sign" class="inline mr-2"></i> Monthly Budget
+                </h1>
+                <div class="flex items-center gap-4 ml-auto self-end sm:self-center">
+                    <div id="countdownTimerContainer" class="text-right">
+                        <div id="countdownTimer" class="font-mono text-sm font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">--d : --h : --m : --s</div>
+                        <div id="motivationalMessage" class="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Loading...</div>
+                    </div>
+                     <button id="darkModeToggle" class="p-2 rounded-full bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-gray-200 flex-shrink-0" title="Toggle Dark Mode">
+                        <i data-feather="moon" class="dark-icon hidden h-5 w-5"></i>
+                        <i data-feather="sun" class="light-icon h-5 w-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-md flex flex-col justify-center">
+                    <label for="earningsInput" class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Total Monthly Earnings ($)</label>
+                    <input type="number" id="earningsInput" class="text-2xl font-bold text-gray-900 dark:text-white bg-transparent border-b-2 border-gray-200 dark:border-slate-700 focus:outline-none focus:border-indigo-500 earnings-input-bright" placeholder="0.00" min="0" step="0.01">
+                </div>
+                 <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-md">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Budgeted</h3>
+                    <p id="totalBudgeted" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">$0.00</p>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-md">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Spent</h3>
+                    <p id="totalSpent" class="text-2xl font-bold text-red-600 dark:text-red-400">$0.00</p>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-md">
+                    <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Saved</h3>
+                    <p id="totalSaved" class="text-2xl font-bold text-green-600 dark:text-green-400">$0.00</p>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md overflow-hidden">
+                <div class="p-4 flex flex-wrap gap-2 justify-between items-center border-b border-gray-200 dark:border-slate-700">
+                    <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Expenses</h2>
+                    <div class="flex flex-wrap gap-2">
+                         <button id="addRowBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-3 rounded-lg transition flex items-center text-sm">
+                            <i data-feather="plus" class="mr-1 h-4 w-4"></i> Add Row
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                     <table id="budgetTable" class="w-full min-w-[800px]">
+                        <thead class="bg-gray-100 dark:bg-slate-700">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Budget ($)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Spent ($)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Remaining ($)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Spent (%)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Due Date</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Days Left</th>
+                                <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Paid</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-200 dark:divide-slate-700">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md p-6">
+                     <h2 class="text-xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">Savings Goals</h2>
+                     <div id="savingsGoalsContainer" class="space-y-4">
+                         <p class="text-gray-500 dark:text-gray-400">Set your monthly income to see savings goal progress.</p>
+                     </div>
+                </div>
+                 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md p-6">
+                     <h2 class="text-xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">End-of-Month Forecast</h2>
+                     <p id="forecastText" class="text-gray-700 dark:text-gray-300">Enter your expenses to see a forecast.</p>
+                </div>
+            </div>
+
+            <div id="suggestions" class="bg-blue-50 dark:bg-sky-900 border-l-4 border-blue-500 dark:border-sky-500 p-4 rounded-r-lg">
+                <h2 id="aiSectionTitle" class="text-lg font-semibold text-blue-800 dark:text-sky-300 mb-2 flex items-center">
+                    <i data-feather="sparkles" class="mr-2 h-5 w-5"></i> Smart Insights & AI Advice
+                </h2>
+                <ul id="suggestionText" class="list-disc list-inside text-blue-700 dark:text-sky-200 space-y-1 mb-4">
+                     <li>Loading suggestions...</li>
+                </ul>
+                <div class="border-t border-blue-200 dark:border-sky-700 pt-4">
+                     <button id="getAIAdviceBtn" class="text-sm bg-blue-100 hover:bg-blue-200 dark:bg-sky-800 dark:hover:bg-sky-700 text-blue-800 dark:text-sky-200 font-medium py-1 px-3 rounded-lg transition flex items-center">
+                        <i data-feather="zap" class="mr-1 h-4 w-4"></i> Get AI Powered Advice
+                     </button>
+                     <p id="aiLoadingText" class="text-xs text-blue-600 dark:text-sky-400 mt-2 hidden">Getting advice...</p>
+                     <p id="aiConsentText" class="text-xs text-gray-500 dark:text-gray-400 mt-2">By clicking, you agree to send summarized, non-personal data for analysis.</p>
+                 </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md p-6">
+                    <h2 class="text-xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">Spending by Category</h2>
+                    <div class="chart-container relative h-[350px] w-full">
+                        <canvas id="spendingDoughnutChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md p-6">
+                    <h2 class="text-xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">Remaining Budget</h2>
+                    <div class="chart-container relative h-[350px] w-full">
+                        <canvas id="remainingBarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md p-6">
+                 <h2 class="text-xl font-bold text-indigo-700 dark:text-indigo-400 mb-4">Data Management & Reports</h2>
+                 <div class="flex flex-wrap gap-3 items-center">
+                     <button id="exportCsvBtn" title="Download data as CSV" class="bg-gray-200 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-800 dark:text-white font-medium py-2 px-3 rounded-lg transition flex items-center text-sm">
+                         <i data-feather="download" class="mr-1 h-4 w-4"></i> Export CSV
+                     </button>
+                     <button id="exportJsonBtn" title="Download data as JSON" class="bg-gray-200 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-800 dark:text-white font-medium py-2 px-3 rounded-lg transition flex items-center text-sm">
+                         <i data-feather="download" class="mr-1 h-4 w-4"></i> Export JSON
+                     </button>
+                     <label title="Import data from CSV" class="bg-gray-200 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-800 dark:text-white font-medium py-2 px-3 rounded-lg transition flex items-center cursor-pointer text-sm">
+                         <i data-feather="upload" class="mr-1 h-4 w-4"></i> Import CSV
+                         <input type="file" id="importCsvInput" accept=".csv" class="hidden">
+                     </label>
+                     <label title="Import data from JSON" class="bg-gray-200 hover:bg-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-800 dark:text-white font-medium py-2 px-3 rounded-lg transition flex items-center cursor-pointer text-sm">
+                         <i data-feather="upload" class="mr-1 h-4 w-4"></i> Import JSON
+                         <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                     </label>
+                     <button id="generateReportBtn" title="Download PDF summary" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-3 rounded-lg transition flex items-center text-sm">
+                         <i data-feather="file-text" class="mr-1 h-4 w-4"></i> Report (PDF)
+                     </button>
+                     <button id="clearAllBtn" title="Reset expenses for a new month" class="bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-3 rounded-lg transition flex items-center text-sm ml-auto">
+                         <i data-feather="refresh-cw" class="mr-1 h-4 w-4"></i> New Month
+                     </button>
+                 </div>
+            </div>
+
+        </div>
+    </main>
+
+    <custom-footer></custom-footer>
+
+    <script src="components/navbar.js"></script>
+    <script src="components/footer.js"></script>
+    <script src="script.js"></script>
+    <script>
+        feather.replace();
+
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/service-worker.js').then(registration => {
+              console.log('ServiceWorker registration successful');
+            }, err => {
+              console.log('ServiceWorker registration failed: ', err);
+            });
+          });
+        }
+    </script>
+<script src="https://huggingface.co/deepsite/deepsite-badge.js"></script>
+</body>
+</html>
